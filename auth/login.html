@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    .auth-container {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1A56DB 0%, #3B82F6 100%);
+      padding: var(--spacing-md);
+    }
+
+    .auth-card {
+      background-color: white;
+      border-radius: var(--radius-xl);
+      padding: var(--spacing-2xl);
+      max-width: 400px;
+      width: 100%;
+      box-shadow: var(--shadow-xl);
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: var(--spacing-2xl);
+    }
+
+    .auth-logo {
+      font-size: var(--font-size-3xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--primary);
+      margin-bottom: var(--spacing-md);
+    }
+
+    .auth-title {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--dark-text);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .auth-subtitle {
+      color: var(--gray-500);
+      font-size: var(--font-size-sm);
+    }
+
+    .form-group {
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: var(--spacing-sm);
+      font-weight: var(--font-weight-semibold);
+      color: var(--dark-text);
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: var(--spacing-md);
+      border: 1px solid var(--gray-300);
+      border-radius: var(--radius-md);
+      font-size: var(--font-size-base);
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26, 86, 219, 0.1);
+    }
+
+    .form-error {
+      color: var(--error);
+      font-size: var(--font-size-sm);
+      margin-top: var(--spacing-xs);
+    }
+
+    .form-actions {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-md);
+      margin-top: var(--spacing-xl);
+    }
+
+    .form-actions .btn {
+      width: 100%;
+      padding: var(--spacing-md);
+      font-size: var(--font-size-base);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .forgot-password {
+      text-align: center;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .forgot-password a {
+      color: var(--primary);
+      text-decoration: none;
+      font-size: var(--font-size-sm);
+    }
+
+    .forgot-password a:hover {
+      text-decoration: underline;
+    }
+
+    .divider {
+      position: relative;
+      margin: var(--spacing-xl) 0;
+      text-align: center;
+      color: var(--gray-400);
+    }
+
+    .divider::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      right: 0;
+      height: 1px;
+      background-color: var(--gray-300);
+    }
+
+    .divider span {
+      background-color: white;
+      padding: 0 var(--spacing-md);
+      position: relative;
+    }
+
+    .google-btn {
+      width: 100%;
+      padding: var(--spacing-md);
+      border: 1px solid var(--gray-300);
+      border-radius: var(--radius-md);
+      background-color: white;
+      color: var(--dark-text);
+      font-weight: var(--font-weight-semibold);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--spacing-md);
+      transition: all var(--transition-fast);
+    }
+
+    .google-btn:hover {
+      background-color: var(--gray-50);
+      border-color: var(--gray-400);
+    }
+
+    .auth-footer {
+      text-align: center;
+      margin-top: var(--spacing-xl);
+      color: var(--gray-500);
+      font-size: var(--font-size-sm);
+    }
+
+    .auth-footer a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .auth-footer a:hover {
+      text-decoration: underline;
+    }
+
+    .loading {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">YourWae</div>
+        <h1 class="auth-title">Welcome Back</h1>
+        <p class="auth-subtitle">Sign in to your account to continue</p>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="you@example.com"
+            required
+          >
+          <div class="form-error" id="emailError"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            placeholder="••••••••"
+            required
+          >
+          <div class="form-error" id="passwordError"></div>
+        </div>
+
+        <div class="form-error" id="formError"></div>
+
+        <div class="forgot-password">
+          <a href="#forgot">Forgot your password?</a>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-large">
+            <span id="submitText">Sign In</span>
+            <span class="spinner" id="spinner" style="display: none;"></span>
+          </button>
+        </div>
+      </form>
+
+      <div class="divider">
+        <span>Or continue with</span>
+      </div>
+
+      <button id="googleBtn" class="google-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+        </svg>
+        Sign in with Google
+      </button>
+
+      <div class="auth-footer">
+        Don't have an account? <a href="/auth/register.html">Sign up here</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { login, loginWithGoogle, redirectToDashboard, getCurrentUserProfile } from '/js/auth.js'
+    import { showToast, showLoader, hideLoader } from '/js/utils.js'
+
+    const loginForm = document.getElementById('loginForm')
+    const googleBtn = document.getElementById('googleBtn')
+    const spinner = document.getElementById('spinner')
+    const submitText = document.getElementById('submitText')
+
+    /**
+     * Handle login form submission
+     */
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault()
+
+      // Clear previous errors
+      document.getElementById('formError').textContent = ''
+      document.getElementById('emailError').textContent = ''
+      document.getElementById('passwordError').textContent = ''
+
+      const email = document.getElementById('email').value.trim()
+      const password = document.getElementById('password').value
+
+      // Show loading state
+      spinner.style.display = 'inline-block'
+      submitText.style.display = 'none'
+      loginForm.classList.add('loading')
+
+      try {
+        const result = await login(email, password)
+
+        if (result.success) {
+          showToast('Login successful! Redirecting...', 'success')
+          
+          // Get user profile for role-based routing
+          const profile = await getCurrentUserProfile()
+          if (profile) {
+            setTimeout(() => {
+              redirectToDashboard(profile)
+            }, 500)
+          } else {
+            window.location.href = '/index.html'
+          }
+        } else {
+          showToast(result.error || 'Login failed', 'error')
+          document.getElementById('formError').textContent = result.error || 'Login failed'
+        }
+      } catch (error) {
+        console.error('Login error:', error)
+        showToast('An unexpected error occurred', 'error')
+        document.getElementById('formError').textContent = 'An unexpected error occurred'
+      } finally {
+        // Hide loading state
+        spinner.style.display = 'none'
+        submitText.style.display = 'inline'
+        loginForm.classList.remove('loading')
+      }
+    })
+
+    /**
+     * Handle Google login
+     */
+    googleBtn.addEventListener('click', async () => {
+      googleBtn.disabled = true
+      googleBtn.style.opacity = '0.6'
+
+      try {
+        const result = await loginWithGoogle()
+        if (result.success) {
+          showToast('Redirecting to Google...', 'info')
+        } else {
+          showToast(result.error || 'Google login failed', 'error')
+        }
+      } catch (error) {
+        console.error('Google login error:', error)
+        showToast('An error occurred', 'error')
+      } finally {
+        googleBtn.disabled = false
+        googleBtn.style.opacity = '1'
+      }
+    })
+
+    /**
+     * Check if user is already logged in
+     */
+    async function checkExistingSession() {
+      const { data } = await (await import('/js/supabase.js')).default.auth.getSession()
+      if (data.session) {
+        const profile = await getCurrentUserProfile()
+        redirectToDashboard(profile)
+      }
+    }
+
+    // Check on page load
+    checkExistingSession()
+  </script>
+</body>
+</html>

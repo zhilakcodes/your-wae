@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Stores - YourWae Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Admin</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/admin/dashboard.html" class="nav-link"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/admin/stores.html" class="nav-link active"><div class="nav-icon">🏪</div><span>Stores</span></a>
+          <a href="/admin/riders.html" class="nav-link"><div class="nav-icon">🚴</div><span>Riders</span></a>
+          <a href="/admin/users.html" class="nav-link"><div class="nav-icon">👥</div><span>Users</span></a>
+          <a href="/admin/orders.html" class="nav-link"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/admin/towns.html" class="nav-link"><div class="nav-icon">🗺️</div><span>Towns</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-lg);">Manage Stores</h1>
+
+      <!-- Filters -->
+      <div style="display: flex; gap: var(--spacing-md); margin-bottom: var(--spacing-lg); flex-wrap: wrap;">
+        <select id="townFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Towns</option>
+        </select>
+        <select id="statusFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="suspended">Suspended</option>
+        </select>
+        <input type="text" id="searchStore" placeholder="Search by store name..." style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md); flex: 1;">
+      </div>
+
+      <!-- Stores Table -->
+      <div style="background-color: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Store Name</th>
+                <th>Owner</th>
+                <th>Town</th>
+                <th>Subscription</th>
+                <th>Status</th>
+                <th style="text-align: center;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="storesTable">
+              <tr><td colspan="6" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Modal -->
+  <div id="actionModal" style="display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.5); z-index: 50; padding: var(--spacing-lg);">
+    <div style="background-color: white; border-radius: var(--radius-lg); max-width: 400px; margin: auto; margin-top: 20vh; padding: var(--spacing-lg);">
+      <h3 id="modalTitle">Action</h3>
+      <p id="modalMessage"></p>
+      <div style="display: flex; gap: var(--spacing-md); margin-top: var(--spacing-lg);">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" id="modalConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast } from '/js/utils.js'
+
+    let currentUser = null
+    let allStores = []
+
+    window.closeModal = function() {
+      document.getElementById('actionModal').style.display = 'none'
+    }
+
+    async function initPage() {
+      currentUser = await requireAuth('admin')
+      await loadStores()
+      
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await logout()
+        window.location.href = '/index.html'
+      })
+
+      document.getElementById('searchStore').addEventListener('input', filterStores)
+      document.getElementById('townFilter').addEventListener('change', filterStores)
+      document.getElementById('statusFilter').addEventListener('change', filterStores)
+    }
+
+    async function loadStores() {
+      try {
+        const { data: stores } = await supabase
+          .from('stores')
+          .select('*, towns(name), profiles(full_name)')
+          .order('created_at', { ascending: false })
+
+        allStores = stores || []
+
+        // Populate town filter
+        const towns = new Set(stores?.map(s => s.towns?.name))
+        const townSelect = document.getElementById('townFilter')
+        towns.forEach(town => {
+          if (town) {
+            const option = document.createElement('option')
+            option.value = town
+            option.textContent = town
+            townSelect.appendChild(option)
+          }
+        })
+
+        renderStores(allStores)
+      } catch (error) {
+        console.error('Error loading stores:', error)
+        showToast('Error loading stores', 'error')
+      }
+    }
+
+    function filterStores() {
+      const searchTerm = document.getElementById('searchStore').value.toLowerCase()
+      const townFilter = document.getElementById('townFilter').value
+      const statusFilter = document.getElementById('statusFilter').value
+
+      const filtered = allStores.filter(store => {
+        const matchesSearch = store.name.toLowerCase().includes(searchTerm)
+        const matchesTown = !townFilter || store.towns?.name === townFilter
+        const matchesStatus = !statusFilter || store.approval_status === statusFilter
+
+        return matchesSearch && matchesTown && matchesStatus
+      })
+
+      renderStores(filtered)
+    }
+
+    function renderStores(stores) {
+      const table = document.getElementById('storesTable')
+      
+      if (stores.length === 0) {
+        table.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: var(--spacing-xl);">No stores found</td></tr>'
+        return
+      }
+
+      table.innerHTML = stores.map(store => `
+        <tr>
+          <td><strong>${store.name}</strong></td>
+          <td>${store.profiles?.full_name || 'N/A'}</td>
+          <td>${store.towns?.name || 'N/A'}</td>
+          <td>
+            <span class="badge ${store.subscription_tier === 'premium' ? 'badge-success' : 'badge-warning'}">
+              ${store.subscription_tier || 'None'}
+            </span>
+          </td>
+          <td>
+            <span class="badge ${
+              store.approval_status === 'approved' ? 'badge-success' :
+              store.approval_status === 'suspended' ? 'badge-error' :
+              'badge-warning'
+            }">
+              ${store.approval_status}
+            </span>
+          </td>
+          <td style="text-align: center;">
+            ${store.approval_status === 'pending' ? 
+              `<button class="btn btn-sm btn-success" onclick="approveStore('${store.id}', '${store.name}')">Approve</button>` :
+              ''}
+            ${store.approval_status !== 'suspended' ?
+              `<button class="btn btn-sm btn-error" onclick="suspendStore('${store.id}', '${store.name}')">Suspend</button>` :
+              `<button class="btn btn-sm btn-success" onclick="restoreStore('${store.id}', '${store.name}')">Restore</button>`
+            }
+          </td>
+        </tr>
+      `).join('')
+    }
+
+    window.approveStore = function(storeId, storeName) {
+      showActionModal('Approve Store', `Approve "${storeName}"?`, async () => {
+        try {
+          const { error } = await supabase
+            .from('stores')
+            .update({ approval_status: 'approved' })
+            .eq('id', storeId)
+
+          if (error) throw error
+          showToast(`${storeName} approved`, 'success')
+          closeModal()
+          loadStores()
+        } catch (error) {
+          console.error('Error approving store:', error)
+          showToast('Error approving store', 'error')
+        }
+      })
+    }
+
+    window.suspendStore = function(storeId, storeName) {
+      showActionModal('Suspend Store', `Suspend "${storeName}"?`, async () => {
+        try {
+          const { error } = await supabase
+            .from('stores')
+            .update({ approval_status: 'suspended', is_active: false })
+            .eq('id', storeId)
+
+          if (error) throw error
+          showToast(`${storeName} suspended`, 'success')
+          closeModal()
+          loadStores()
+        } catch (error) {
+          console.error('Error suspending store:', error)
+          showToast('Error suspending store', 'error')
+        }
+      })
+    }
+
+    window.restoreStore = function(storeId, storeName) {
+      showActionModal('Restore Store', `Restore "${storeName}"?`, async () => {
+        try {
+          const { error } = await supabase
+            .from('stores')
+            .update({ approval_status: 'approved', is_active: true })
+            .eq('id', storeId)
+
+          if (error) throw error
+          showToast(`${storeName} restored`, 'success')
+          closeModal()
+          loadStores()
+        } catch (error) {
+          console.error('Error restoring store:', error)
+          showToast('Error restoring store', 'error')
+        }
+      })
+    }
+
+    function showActionModal(title, message, callback) {
+      document.getElementById('modalTitle').textContent = title
+      document.getElementById('modalMessage').textContent = message
+      document.getElementById('modalConfirmBtn').onclick = callback
+      document.getElementById('actionModal').style.display = 'flex'
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

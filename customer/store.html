@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Store - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    .navbar {
+      background-color: white;
+      border-bottom: 1px solid var(--gray-200);
+      padding: var(--spacing-lg) 0;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .navbar-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--spacing-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .navbar-logo {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--primary);
+    }
+
+    .store-header {
+      background-color: white;
+      padding: var(--spacing-xl) var(--spacing-md);
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .store-header-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--spacing-lg);
+      align-items: center;
+    }
+
+    .store-logo {
+      width: 120px;
+      height: 120px;
+      border-radius: var(--radius-lg);
+      background-color: var(--gray-200);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      overflow: hidden;
+    }
+
+    .store-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .store-info h1 {
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .store-category {
+      color: var(--gray-500);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .store-description {
+      color: var(--gray-600);
+      margin-bottom: var(--spacing-md);
+    }
+
+    .main-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--spacing-xl) var(--spacing-md);
+    }
+
+    .products-section h2 {
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: var(--spacing-lg);
+    }
+
+    .product-card {
+      background-color: white;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      transition: all var(--transition-normal);
+    }
+
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .product-image {
+      width: 100%;
+      height: 160px;
+      background-color: var(--gray-200);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+    }
+
+    .product-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .product-info {
+      padding: var(--spacing-md);
+    }
+
+    .product-name {
+      font-weight: var(--font-weight-semibold);
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .product-description {
+      font-size: var(--font-size-sm);
+      color: var(--gray-600);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .product-price {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--primary);
+      margin-bottom: var(--spacing-md);
+    }
+
+    .product-actions {
+      display: flex;
+      gap: var(--spacing-sm);
+    }
+
+    .quantity-input {
+      width: 50px;
+      padding: var(--spacing-sm);
+      border: 1px solid var(--gray-300);
+      border-radius: var(--radius-md);
+      text-align: center;
+    }
+
+    .add-to-cart-btn {
+      flex: 1;
+      padding: var(--spacing-sm) var(--spacing-md);
+      background-color: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      font-weight: var(--font-weight-semibold);
+      transition: all var(--transition-fast);
+    }
+
+    .add-to-cart-btn:hover {
+      background-color: var(--accent-dark);
+    }
+
+    .add-to-cart-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 768px) {
+      .store-header-container {
+        grid-template-columns: 1fr;
+      }
+
+      .products-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <a href="/customer/home.html" class="navbar-logo">← Back</a>
+      <div style="flex: 1;"></div>
+      <a href="/customer/cart.html" style="font-size: 24px;">🛒</a>
+    </div>
+  </nav>
+
+  <!-- Store Header -->
+  <div class="store-header" id="storeHeader">
+    <div class="store-header-container">
+      <div class="store-logo" id="storeLogo">🏪</div>
+      <div class="store-info">
+        <h1 id="storeName">Loading...</h1>
+        <div class="store-category" id="storeCategory"></div>
+        <div class="store-description" id="storeDescription"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Products Section -->
+  <div class="main-container">
+    <div class="products-section">
+      <h2>Products</h2>
+      <div class="products-grid" id="productsGrid">
+        <!-- Dynamically populated by JS -->
+        <div style="grid-column: 1/-1; text-align: center; padding: var(--spacing-3xl);">
+          <div class="spinner" style="width: 40px; height: 40px; margin: 0 auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let storeId = null
+    let currentUser = null
+
+    /**
+     * Initialize page
+     */
+    async function initPage() {
+      // Check auth
+      currentUser = await requireAuth('customer')
+      if (!currentUser) return
+
+      // Get store ID from URL
+      const params = new URLSearchParams(window.location.search)
+      storeId = params.get('id')
+
+      if (!storeId) {
+        window.location.href = '/customer/home.html'
+        return
+      }
+
+      // Load store and products
+      await loadStore()
+      await loadProducts()
+    }
+
+    /**
+     * Load store information
+     */
+    async function loadStore() {
+      try {
+        const { data, error } = await supabase
+          .from('stores')
+          .select('*')
+          .eq('id', storeId)
+          .single()
+
+        if (error) throw error
+
+        if (data) {
+          document.getElementById('storeName').textContent = data.name
+          document.getElementById('storeCategory').textContent = data.category || 'General Store'
+          document.getElementById('storeDescription').textContent = data.description || 'Quality products delivered fast'
+          
+          if (data.logo_url) {
+            document.getElementById('storeLogo').innerHTML = `<img src="${data.logo_url}" alt="${data.name}">`
+          }
+        }
+      } catch (error) {
+        console.error('Error loading store:', error)
+        showToast('Could not load store information', 'error')
+      }
+    }
+
+    /**
+     * Load products for the store
+     */
+    async function loadProducts() {
+      const productsGrid = document.getElementById('productsGrid')
+
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .eq('store_id', storeId)
+          .eq('in_stock', true)
+          .order('created_at', { ascending: false })
+
+        if (error) throw error
+
+        if (data && data.length > 0) {
+          productsGrid.innerHTML = data.map(product => `
+            <div class="product-card">
+              <div class="product-image">
+                ${product.image_url ? `<img src="${product.image_url}" alt="${product.name}">` : '📦'}
+              </div>
+              <div class="product-info">
+                <div class="product-name">${product.name}</div>
+                ${product.description ? `<div class="product-description">${product.description}</div>` : ''}
+                <div class="product-price">${formatPrice(product.price)}</div>
+                <div class="product-actions">
+                  <input type="number" min="1" max="99" value="1" class="quantity-input" id="qty-${product.id}">
+                  <button class="add-to-cart-btn" data-product-id="${product.id}" data-product-name="${product.name}" data-product-price="${product.price}">
+                    Add to Cart
+                  </button>
+                </div>
+              </div>
+            </div>
+          `).join('')
+
+          // Add event listeners to add-to-cart buttons
+          document.querySelectorAll('.add-to-cart-btn').forEach(btn => {
+            btn.addEventListener('click', addToCart)
+          })
+        } else {
+          productsGrid.innerHTML = `
+            <div style="grid-column: 1/-1;">
+              <div class="empty-state">
+                <div class="empty-state-icon">📦</div>
+                <p class="empty-state-title">No products available</p>
+                <p class="empty-state-message">This store will add products soon</p>
+              </div>
+            </div>
+          `
+        }
+      } catch (error) {
+        console.error('Error loading products:', error)
+        productsGrid.innerHTML = `
+          <div style="grid-column: 1/-1;">
+            <div class="alert alert-error">
+              <strong>Error:</strong> Could not load products. Please try again.
+            </div>
+          </div>
+        `
+      }
+    }
+
+    /**
+     * Add product to cart
+     */
+    function addToCart(e) {
+      const btn = e.target
+      const productId = btn.dataset.productId
+      const productName = btn.dataset.productName
+      const productPrice = parseFloat(btn.dataset.productPrice)
+      const quantity = parseInt(document.getElementById(`qty-${productId}`).value)
+
+      if (quantity <= 0) {
+        showToast('Please select a valid quantity', 'error')
+        return
+      }
+
+      // Get current cart
+      let cart = JSON.parse(localStorage.getItem('cart') || '[]')
+
+      // Check if product already in cart
+      const existingItem = cart.find(item => item.productId === productId && item.storeId === storeId)
+
+      if (existingItem) {
+        existingItem.quantity += quantity
+      } else {
+        cart.push({
+          storeId,
+          productId,
+          productName,
+          productPrice,
+          quantity
+        })
+      }
+
+      // Save cart
+      localStorage.setItem('cart', JSON.stringify(cart))
+
+      // Update cart count in the navbar
+      const cartCountEl = document.querySelector('.cart-count')
+      if (cartCountEl) {
+        cartCountEl.textContent = cart.length
+      }
+
+      showToast(`${productName} added to cart!`, 'success')
+      document.getElementById(`qty-${productId}`).value = '1'
+    }
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

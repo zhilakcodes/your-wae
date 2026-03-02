@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Store Dashboard - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae</div>
+        <button class="sidebar-close" id="sidebarClose">✕</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/store-owner/dashboard.html" class="nav-link active">
+            <div class="nav-icon">📊</div>
+            <span>Dashboard</span>
+          </a>
+          <a href="/store-owner/products.html" class="nav-link">
+            <div class="nav-icon">📦</div>
+            <span>Products</span>
+          </a>
+          <a href="/store-owner/orders.html" class="nav-link">
+            <div class="nav-icon">📋</div>
+            <span>Orders</span>
+          </a>
+          <a href="/store-owner/subscription.html" class="nav-link">
+            <div class="nav-icon">⭐</div>
+            <span>Subscription</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="sidebar-user-avatar" id="userAvatar">S</div>
+          <div class="sidebar-user-info">
+            <div class="sidebar-user-name" id="storeName">Store Name</div>
+            <div class="sidebar-user-role">Store Owner</div>
+          </div>
+        </div>
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="dashboard-content">
+      <div class="dashboard-header">
+        <h1 class="dashboard-title">Store Dashboard</h1>
+        <button id="menuToggle" style="display: none; background: none; border: none; font-size: 24px; cursor: pointer;">☰</button>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Orders (Today)</div>
+          <div class="stat-value" id="ordersToday">0</div>
+          <div class="stat-change">Updated live</div>
+        </div>
+
+        <div class="stat-card success">
+          <div class="stat-label">Revenue (This Week)</div>
+          <div class="stat-value" id="revenueWeek">GHS 0</div>
+          <div class="stat-change">+12% from last week</div>
+        </div>
+
+        <div class="stat-card info">
+          <div class="stat-label">Active Products</div>
+          <div class="stat-value" id="activeProducts">0</div>
+          <div class="stat-change"></div>
+        </div>
+
+        <div class="stat-card warning">
+          <div class="stat-label">Subscription Status</div>
+          <div class="stat-value" id="subscriptionStatus">Standard</div>
+          <div class="stat-change" id="expiryDate"></div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div style="margin-bottom: var(--spacing-2xl); padding: var(--spacing-lg); background-color: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md);">
+        <h3 style="margin-top: 0;">Quick Actions</h3>
+        <div style="display: flex; gap: var(--spacing-lg); flex-wrap: wrap;">
+          <a href="/store-owner/products.html" class="btn btn-primary">+ Add Product</a>
+          <a href="/store-owner/orders.html" class="btn btn-secondary">View Orders</a>
+          <a href="/store-owner/subscription.html" class="btn btn-accent">Upgrade Plan</a>
+        </div>
+      </div>
+
+      <!-- Recent Orders -->
+      <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md);">
+        <h3 style="margin-top: 0; margin-bottom: var(--spacing-lg);">Recent Orders</h3>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="recentOrdersTable">
+              <tr>
+                <td colspan="6" style="text-align: center; padding: var(--spacing-xl);">Loading...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getCurrentUserProfile, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+    let storeId = null
+
+    /**
+     * Initialize page
+     */
+    async function initPage() {
+      currentUser = await requireAuth('store_owner')
+      if (!currentUser) return
+
+      // Get user profile
+      const profile = await getCurrentUserProfile()
+      if (!profile) {
+        showToast('Could not load profile', 'error')
+        return
+      }
+
+      // Get store info
+      await loadStoreInfo(profile.id)
+
+      // Load dashboard data
+      await Promise.all([
+        loadStats(),
+        loadRecentOrders()
+      ])
+
+      // Set up event listeners
+      setupEventListeners()
+
+      // Responsive sidebar toggle
+      setupResponsiveSidebar()
+    }
+
+    /**
+     * Load store information
+     */
+    async function loadStoreInfo(profileId) {
+      try {
+        const { data, error } = await supabase
+          .from('stores')
+          .select('*')
+          .eq('owner_id', profileId)
+          .single()
+
+        if (error) throw error
+
+        if (data) {
+          storeId = data.id
+          document.getElementById('storeName').textContent = data.name
+          document.getElementById('userAvatar').textContent = data.name[0].toUpperCase()
+        }
+      } catch (error) {
+        console.error('Error loading store:', error)
+      }
+    }
+
+    /**
+     * Load dashboard statistics
+     */
+    async function loadStats() {
+      try {
+        // Orders today
+        const today = new Date().toISOString().split('T')[0]
+        const { data: ordersData, error: ordersError } = await supabase
+          .from('orders')
+          .select('*', { count: 'exact', head: true })
+          .eq('store_id', storeId)
+          .gte('created_at', today)
+
+        if (!ordersError) {
+          document.getElementById('ordersToday').textContent = ordersData?.length || 0
+        }
+
+        // Active products
+        const { data: productsData, error: productsError } = await supabase
+          .from('products')
+          .select('*', { count: 'exact', head: true })
+          .eq('store_id', storeId)
+          .eq('in_stock', true)
+
+        if (!productsError) {
+          document.getElementById('activeProducts').textContent = productsData?.length || 0
+        }
+
+        // Revenue this week
+        const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+        const { data: revenueData, error: revenueError } = await supabase
+          .from('orders')
+          .select('total_amount')
+          .eq('store_id', storeId)
+          .gte('created_at', weekAgo)
+
+        if (!revenueError && revenueData) {
+          const revenue = revenueData.reduce((sum, order) => sum + order.total_amount, 0)
+          document.getElementById('revenueWeek').textContent = formatPrice(revenue)
+        }
+
+        // Subscription status
+        const { data: storeData, error: storeError } = await supabase
+          .from('stores')
+          .select('subscription_tier, subscription_expires_at')
+          .eq('id', storeId)
+          .single()
+
+        if (!storeError && storeData) {
+          document.getElementById('subscriptionStatus').textContent = storeData.subscription_tier || 'Standard'
+          if (storeData.subscription_expires_at) {
+            const expiryDate = new Date(storeData.subscription_expires_at)
+            const daysLeft = Math.ceil((expiryDate - new Date()) / (1000 * 60 * 60 * 24))
+            document.getElementById('expiryDate').textContent = daysLeft > 0 ? `Expires in ${daysLeft} days` : 'Expired'
+          }
+        }
+      } catch (error) {
+        console.error('Error loading stats:', error)
+      }
+    }
+
+    /**
+     * Load recent orders
+     */
+    async function loadRecentOrders() {
+      const table = document.getElementById('recentOrdersTable')
+
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*, profiles!orders_customer_id_fkey(full_name), order_items(quantity)')
+          .eq('store_id', storeId)
+          .order('created_at', { ascending: false })
+          .limit(5)
+
+        if (error) throw error
+
+        if (data && data.length > 0) {
+          table.innerHTML = data.map(order => `
+            <tr>
+              <td><strong>#${order.id.substring(0, 8).toUpperCase()}</strong></td>
+              <td>${order.profiles?.full_name || 'Customer'}</td>
+              <td>${order.order_items?.length || 0} items</td>
+              <td>${formatPrice(order.total_amount)}</td>
+              <td><span class="badge badge-primary">${order.status}</span></td>
+              <td>
+                <a href="/store-owner/orders.html" style="color: var(--primary); text-decoration: none;">View</a>
+              </td>
+            </tr>
+          `).join('')
+        } else {
+          table.innerHTML = `
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--gray-500);">No orders yet</td>
+            </tr>
+          `
+        }
+      } catch (error) {
+        console.error('Error loading orders:', error)
+        table.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--error);">Error loading orders</td>
+          </tr>
+        `
+      }
+    }
+
+    /**
+     * Set up event listeners
+     */
+    function setupEventListeners() {
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const result = await logout()
+        if (result.success) {
+          showToast('Logged out', 'success')
+          setTimeout(() => {
+            window.location.href = '/index.html'
+          }, 1000)
+        }
+      })
+    }
+
+    /**
+     * Setup responsive sidebar
+     */
+    function setupResponsiveSidebar() {
+      const sidebar = document.getElementById('sidebar')
+      const menuToggle = document.getElementById('menuToggle')
+      const sidebarClose = document.getElementById('sidebarClose')
+
+      if (window.innerWidth <= 768) {
+        menuToggle.style.display = 'block'
+      }
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 768) {
+          menuToggle.style.display = 'none'
+          sidebar.classList.remove('open')
+        } else {
+          menuToggle.style.display = 'block'
+        }
+      })
+
+      menuToggle.addEventListener('click', () => {
+        sidebar.classList.toggle('open')
+      })
+
+      sidebarClose.addEventListener('click', () => {
+        sidebar.classList.remove('open')
+      })
+    }
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

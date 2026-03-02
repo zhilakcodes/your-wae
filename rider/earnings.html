@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Earnings - YourWae Rider</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Rider</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <a href="/rider/dashboard.html" class="nav-link"><div class="nav-icon">🚴</div><span>Available Jobs</span></a>
+          <a href="/rider/earnings.html" class="nav-link active"><div class="nav-icon">💰</div><span>Earnings</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-2xl);">Your Earnings</h1>
+
+      <div class="stats-grid">
+        <div class="stat-card success">
+          <div class="stat-label">Total Delivered</div>
+          <div class="stat-value" id="totalDelivered">0</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-label">Total Earned</div>
+          <div class="stat-value" id="totalEarned">GHS 0</div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-label">This Month</div>
+          <div class="stat-value" id="monthEarned">GHS 0</div>
+        </div>
+        <div class="stat-card warning">
+          <div class="stat-label">This Week</div>
+          <div class="stat-value" id="weekEarned">GHS 0</div>
+        </div>
+      </div>
+
+      <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md); margin-top: var(--spacing-2xl);">
+        <h3 style="margin-top: 0;">Delivery Breakdown</h3>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Store</th>
+                <th>Earnings</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="earningsTable">
+              <tr><td colspan="4" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+
+    async function initPage() {
+      currentUser = await requireAuth('rider')
+      await loadEarnings()
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const result = await logout()
+        if (result.success) window.location.href = '/index.html'
+      })
+    }
+
+    async function loadEarnings() {
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*, stores(name)')
+          .eq('rider_id', currentUser.id)
+          .eq('status', 'delivered')
+          .order('created_at', { ascending: false })
+
+        if (error) throw error
+
+        if (data && data.length > 0) {
+          const totalEarnings = data.length * 4
+          document.getElementById('totalDelivered').textContent = data.length
+          document.getElementById('totalEarned').textContent = formatPrice(totalEarnings)
+
+          // Calculate this month
+          const now = new Date()
+          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+          const thisMonth = data.filter(d => new Date(d.created_at) >= monthStart)
+          document.getElementById('monthEarned').textContent = formatPrice(thisMonth.length * 4)
+
+          // Calculate this week
+          const weekStart = new Date(now.setDate(now.getDate() - now.getDay()))
+          const thisWeek = data.filter(d => new Date(d.created_at) >= weekStart)
+          document.getElementById('weekEarned').textContent = formatPrice(thisWeek.length * 4)
+
+          // Display in table
+          const table = document.getElementById('earningsTable')
+          table.innerHTML = data.map(order => `
+            <tr>
+              <td>${new Date(order.created_at).toLocaleDateString()}</td>
+              <td>${order.stores?.name || 'Store'}</td>
+              <td><strong>${formatPrice(4)}</strong></td>
+              <td><span class="badge badge-success">✓ Delivered</span></td>
+            </tr>
+          `).join('')
+        } else {
+          document.getElementById('earningsTable').innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--gray-500);">No completed deliveries yet</td></tr>'
+        }
+      } catch (error) {
+        console.error('Error loading earnings:', error)
+        showToast('Error loading earnings', 'error')
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

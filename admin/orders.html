@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Log - YourWae Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Admin</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/admin/dashboard.html" class="nav-link"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/admin/stores.html" class="nav-link"><div class="nav-icon">🏪</div><span>Stores</span></a>
+          <a href="/admin/riders.html" class="nav-link"><div class="nav-icon">🚴</div><span>Riders</span></a>
+          <a href="/admin/users.html" class="nav-link"><div class="nav-icon">👥</div><span>Users</span></a>
+          <a href="/admin/orders.html" class="nav-link active"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/admin/towns.html" class="nav-link"><div class="nav-icon">🗺️</div><span>Towns</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-lg);">Order Log</h1>
+
+      <!-- Filters -->
+      <div style="display: flex; gap: var(--spacing-md); margin-bottom: var(--spacing-lg); flex-wrap: wrap;">
+        <input type="date" id="dateFromFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+        <input type="date" id="dateToFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+        <select id="statusFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Status</option>
+          <option value="placed">Placed</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="rider_assigned">Rider Assigned</option>
+          <option value="picked_up">Picked Up</option>
+          <option value="en_route">En Route</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <input type="text" id="searchOrder" placeholder="Search by order ID..." style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md); flex: 1;">
+      </div>
+
+      <!-- Orders Table -->
+      <div style="background-color: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Store</th>
+                <th>Rider</th>
+                <th>Total Amount</th>
+                <th>Status</th>
+                <th>Order Date</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTable">
+              <tr><td colspan="7" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+    let allOrders = []
+
+    async function initPage() {
+      currentUser = await requireAuth('admin')
+      await loadOrders()
+      
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await logout()
+        window.location.href = '/index.html'
+      })
+
+      document.getElementById('searchOrder').addEventListener('input', filterOrders)
+      document.getElementById('statusFilter').addEventListener('change', filterOrders)
+      document.getElementById('dateFromFilter').addEventListener('change', filterOrders)
+      document.getElementById('dateToFilter').addEventListener('change', filterOrders)
+    }
+
+    async function loadOrders() {
+      try {
+        const { data: orders } = await supabase
+          .from('orders')
+          .select(`
+            *,
+            stores(name),
+            customer:profiles!orders_customer_id_fkey(full_name),
+            rider:profiles!orders_rider_id_fkey(full_name)
+          `)
+          .order('created_at', { ascending: false })
+
+        allOrders = orders || []
+        renderOrders(allOrders)
+      } catch (error) {
+        console.error('Error loading orders:', error)
+        showToast('Error loading orders', 'error')
+      }
+    }
+
+    function filterOrders() {
+      const searchTerm = document.getElementById('searchOrder').value.toLowerCase()
+      const statusFilter = document.getElementById('statusFilter').value
+      const dateFrom = document.getElementById('dateFromFilter').value
+      const dateTo = document.getElementById('dateToFilter').value
+
+      const filtered = allOrders.filter(order => {
+        const matchesSearch = order.id.toLowerCase().includes(searchTerm)
+        const matchesStatus = !statusFilter || order.status === statusFilter
+        
+        let matchesDateRange = true
+        if (dateFrom) {
+          const orderDate = new Date(order.created_at).toISOString().split('T')[0]
+          matchesDateRange = matchesDateRange && orderDate >= dateFrom
+        }
+        if (dateTo) {
+          const orderDate = new Date(order.created_at).toISOString().split('T')[0]
+          matchesDateRange = matchesDateRange && orderDate <= dateTo
+        }
+
+        return matchesSearch && matchesStatus && matchesDateRange
+      })
+
+      renderOrders(filtered)
+    }
+
+    function renderOrders(orders) {
+      const table = document.getElementById('ordersTable')
+      
+      if (orders.length === 0) {
+        table.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: var(--spacing-xl);">No orders found</td></tr>'
+        return
+      }
+
+      table.innerHTML = orders.map(order => {
+        const orderId = order.id.substring(0, 8).toUpperCase()
+        const createdDate = new Date(order.created_at).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+
+        const statusBadges = {
+          placed: 'badge-warning',
+          confirmed: 'badge-info',
+          rider_assigned: 'badge-info',
+          picked_up: 'badge-primary',
+          en_route: 'badge-primary',
+          delivered: 'badge-success',
+          cancelled: 'badge-error'
+        }
+
+        const statusLabel = order.status.replace(/_/g, ' ').charAt(0).toUpperCase() + order.status.replace(/_/g, ' ').slice(1)
+
+        return `
+          <tr>
+            <td><strong>#${orderId}</strong></td>
+            <td>${order.customer?.full_name || 'N/A'}</td>
+            <td>${order.stores?.name || 'N/A'}</td>
+            <td>${order.rider?.full_name || 'Unassigned'}</td>
+            <td>${formatPrice(order.total_amount)}</td>
+            <td>
+              <span class="badge ${statusBadges[order.status] || 'badge-secondary'}">
+                ${statusLabel}
+              </span>
+            </td>
+            <td>${createdDate}</td>
+          </tr>
+        `
+      }).join('')
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

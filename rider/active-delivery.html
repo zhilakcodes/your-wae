@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Active Delivery - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <style>
+    .delivery-container {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 350px;
+      gap: 0;
+    }
+
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
+
+    .delivery-panel {
+      background-color: white;
+      padding: var(--spacing-lg);
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .status-button {
+      width: 100%;
+      padding: var(--spacing-md);
+      margin: var(--spacing-md) 0;
+      border: none;
+      border-radius: var(--radius-md);
+      font-weight: var(--font-weight-semibold);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .status-button.pickup {
+      background-color: var(--warning);
+      color: white;
+    }
+
+    .status-button.enroute {
+      background-color: var(--accent);
+      color: white;
+    }
+
+    .status-button.delivered {
+      background-color: var(--success);
+      color: white;
+    }
+
+    .status-button:hover {
+      opacity: 0.9;
+    }
+
+    .order-info {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-lg);
+      padding-bottom: var(--spacing-lg);
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    @media (max-width: 768px) {
+      .delivery-container {
+        grid-template-columns: 1fr;
+      }
+
+      #map {
+        height: 50vh;
+      }
+
+      .delivery-panel {
+        height: 50vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="delivery-container">
+    <div id="map"></div>
+    <div class="delivery-panel">
+      <h2 style="margin-top: 0;">Delivery in Progress</h2>
+      <div class="order-info">
+        <div>
+          <div style="font-size: var(--font-size-xs); color: var(--gray-500); text-transform: uppercase;">Order</div>
+          <div style="font-weight: var(--font-weight-semibold);" id="orderId">#...</div>
+        </div>
+        <div>
+          <div style="font-size: var(--font-size-xs); color: var(--gray-500); text-transform: uppercase;">Store</div>
+          <div style="font-weight: var(--font-weight-semibold);" id="storeName">--</div>
+        </div>
+        <div>
+          <div style="font-size: var(--font-size-xs); color: var(--gray-500); text-transform: uppercase;">Delivery Address</div>
+          <div style="font-size: var(--font-size-sm);" id="deliveryAddress">--</div>
+        </div>
+      </div>
+
+      <div id="statusButtons">
+        <button class="status-button pickup" id="pickupBtn" onclick="updateStatus('picked_up')">📦 Picked Up</button>
+        <button class="status-button enroute" id="enrouteBtn" onclick="updateStatus('en_route')" style="display: none;">🚗 En Route</button>
+        <button class="status-button delivered" id="deliveredBtn" onclick="updateStatus('delivered')" style="display: none;">✓ Delivered</button>
+      </div>
+
+      <div style="padding-top: var(--spacing-lg); border-top: 1px solid var(--gray-200);">
+        <button onclick="window.location.href='/rider/dashboard.html'" class="btn btn-secondary" style="width: 100%;">← Back to Jobs</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast } from '/js/utils.js'
+
+    let currentUser = null
+    let orderId = null
+    let map = null
+    let locationWatchId = null
+
+    async function initPage() {
+      currentUser = await requireAuth('rider')
+
+      const params = new URLSearchParams(window.location.search)
+      orderId = params.get('id')
+
+      if (!orderId) {
+        window.location.href = '/rider/dashboard.html'
+        return
+      }
+
+      initMap()
+      await loadOrder()
+      startLocationTracking()
+    }
+
+    function initMap() {
+      map = L.map('map').setView([5.6037, -0.1870], 13)
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map)
+    }
+
+    async function loadOrder() {
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*, stores(name)')
+          .eq('id', orderId)
+          .single()
+
+        if (error) throw error
+
+        document.getElementById('orderId').textContent = `#${orderId.substring(0, 8).toUpperCase()}`
+        document.getElementById('storeName').textContent = data.stores?.name || 'Store'
+        document.getElementById('deliveryAddress').textContent = data.delivery_address
+
+        updateStatusButtons(data.status)
+      } catch (error) {
+console.error('Error loading order:', error)
+        showToast('Failed to load order', 'error')
+      }
+    }
+
+    function updateStatusButtons(status) {
+      const statuses = ['picked_up', 'en_route', 'delivered']
+      const currentIndex = statuses.indexOf(status)
+
+      document.getElementById('pickupBtn').style.display = currentIndex < 0 ? 'block' : 'none'
+      document.getElementById('enrouteBtn').style.display = currentIndex >= 0 ? 'block' : 'none'
+      document.getElementById('deliveredBtn').style.display = currentIndex >= 1 ? 'block' : 'none'
+    }
+
+    function startLocationTracking() {
+      if (!navigator.geolocation) {
+        showToast('Location tracking not available', 'error')
+        return
+      }
+
+      locationWatchId = navigator.geolocation.watchPosition(
+        async (position) => {
+          const { latitude, longitude } = position.coords
+
+          // Update location in Supabase every 10 seconds
+          await supabase
+            .from('rider_locations')
+            .upsert({
+              rider_id: currentUser.id,
+              order_id: orderId,
+              latitude,
+              longitude,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'rider_id' })
+        },
+        (error) => {
+          console.error('Geolocation error:', error)
+          showToast('Could not access location', 'error')
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 10000
+        }
+      )
+    }
+
+    window.updateStatus = async function(newStatus) {
+      try {
+        const { error } = await supabase
+          .from('orders')
+          .update({ status: newStatus })
+          .eq('id', orderId)
+
+        if (error) throw error
+
+        showToast(`Order status updated to ${newStatus.replace(/_/g, ' ')}`, 'success')
+        updateStatusButtons(newStatus)
+
+        if (newStatus === 'delivered') {
+          navigator.geolocation.clearWatch(locationWatchId)
+          setTimeout(() => {
+            showToast('Great job! Payment of GHS 4 has been added to your account.', 'success')
+            window.location.href = '/rider/dashboard.html'
+          }, 2000)
+        }
+      } catch (error) {
+        showToast('Failed to update status', 'error')
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+
+    window.addEventListener('beforeunload', () => {
+      if (locationWatchId) {
+        navigator.geolocation.clearWatch(locationWatchId)
+      }
+    })
+  </script>
+</body>
+</html>

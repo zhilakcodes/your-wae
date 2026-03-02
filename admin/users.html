@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Users - YourWae Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Admin</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/admin/dashboard.html" class="nav-link"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/admin/stores.html" class="nav-link"><div class="nav-icon">🏪</div><span>Stores</span></a>
+          <a href="/admin/riders.html" class="nav-link"><div class="nav-icon">🚴</div><span>Riders</span></a>
+          <a href="/admin/users.html" class="nav-link active"><div class="nav-icon">👥</div><span>Users</span></a>
+          <a href="/admin/orders.html" class="nav-link"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/admin/towns.html" class="nav-link"><div class="nav-icon">🗺️</div><span>Towns</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-lg);">Manage Users</h1>
+
+      <!-- Filters -->
+      <div style="display: flex; gap: var(--spacing-md); margin-bottom: var(--spacing-lg); flex-wrap: wrap;">
+        <select id="roleFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Roles</option>
+          <option value="customer">Customer</option>
+          <option value="store_owner">Store Owner</option>
+          <option value="rider">Rider</option>
+          <option value="admin">Admin</option>
+        </select>
+        <select id="townFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Towns</option>
+        </select>
+        <input type="text" id="searchUser" placeholder="Search by name or email..." style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md); flex: 1;">
+      </div>
+
+      <!-- Users Table -->
+      <div style="background-color: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Town</th>
+                <th>Registration Date</th>
+                <th style="text-align: center;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable">
+              <tr><td colspan="6" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast } from '/js/utils.js'
+
+    let currentUser = null
+    let allUsers = []
+
+    async function initPage() {
+      currentUser = await requireAuth('admin')
+      await loadUsers()
+      
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await logout()
+        window.location.href = '/index.html'
+      })
+
+      document.getElementById('searchUser').addEventListener('input', filterUsers)
+      document.getElementById('roleFilter').addEventListener('change', filterUsers)
+      document.getElementById('townFilter').addEventListener('change', filterUsers)
+    }
+
+    async function loadUsers() {
+      try {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('*, towns(name)')
+          .order('created_at', { ascending: false })
+
+        allUsers = profiles || []
+
+        // Populate town filter
+        const towns = new Set(profiles?.map(p => p.towns?.name))
+        const townSelect = document.getElementById('townFilter')
+        towns.forEach(town => {
+          if (town) {
+            const option = document.createElement('option')
+            option.value = town
+            option.textContent = town
+            townSelect.appendChild(option)
+          }
+        })
+
+        renderUsers(allUsers)
+      } catch (error) {
+        console.error('Error loading users:', error)
+        showToast('Error loading users', 'error')
+      }
+    }
+
+    function filterUsers() {
+      const searchTerm = document.getElementById('searchUser').value.toLowerCase()
+      const roleFilter = document.getElementById('roleFilter').value
+      const townFilter = document.getElementById('townFilter').value
+
+      const filtered = allUsers.filter(user => {
+        const matchesSearch = 
+          (user.full_name?.toLowerCase().includes(searchTerm)) ||
+          (user.email?.toLowerCase().includes(searchTerm))
+        const matchesRole = !roleFilter || user.role === roleFilter
+        const matchesTown = !townFilter || user.towns?.name === townFilter
+
+        return matchesSearch && matchesRole && matchesTown
+      })
+
+      renderUsers(filtered)
+    }
+
+    function renderUsers(users) {
+      const table = document.getElementById('usersTable')
+      
+      if (users.length === 0) {
+        table.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: var(--spacing-xl);">No users found</td></tr>'
+        return
+      }
+
+      table.innerHTML = users.map(user => {
+        const roleEmoji = {
+          customer: '🛍️',
+          store_owner: '🏪',
+          rider: '🚴',
+          admin: '⚙️'
+        }[user.role] || '👤'
+
+        const roleLabel = {
+          customer: 'Customer',
+          store_owner: 'Store Owner',
+          rider: 'Rider',
+          admin: 'Admin'
+        }[user.role] || user.role
+
+        const createdDate = new Date(user.created_at).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric'
+        })
+
+        return `
+          <tr>
+            <td><strong>${user.full_name || 'N/A'}</strong></td>
+            <td>${user.email}</td>
+            <td>
+              <span class="badge badge-primary">
+                ${roleEmoji} ${roleLabel}
+              </span>
+            </td>
+            <td>${user.towns?.name || 'N/A'}</td>
+            <td>${createdDate}</td>
+            <td style="text-align: center;">
+              <span class="badge ${user.is_active ? 'badge-success' : 'badge-warning'}">
+                ${user.is_active ? 'Active' : 'Inactive'}
+              </span>
+            </td>
+          </tr>
+        `
+      }).join('')
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

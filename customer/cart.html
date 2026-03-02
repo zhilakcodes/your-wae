@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping Cart - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    .navbar {
+      background-color: white;
+      border-bottom: 1px solid var(--gray-200);
+      padding: var(--spacing-lg) 0;
+    }
+
+    .navbar-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--spacing-md);
+      display: flex;
+      gap: var(--spacing-lg);
+    }
+
+    .navbar-logo {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--primary);
+    }
+
+    .main-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--spacing-xl) var(--spacing-md);
+      display: grid;
+      grid-template-columns: 1fr 350px;
+      gap: var(--spacing-xl);
+    }
+
+    .cart-items {
+      background-color: white;
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-md);
+    }
+
+    .cart-header {
+      margin-bottom: var(--spacing-lg);
+      padding-bottom: var(--spacing-lg);
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .cart-item {
+      display: grid;
+      grid-template-columns: 80px 1fr auto;
+      gap: var(--spacing-lg);
+      padding: var(--spacing-lg);
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--spacing-lg);
+      align-items: center;
+    }
+
+    .cart-item-image {
+      width: 80px;
+      height: 80px;
+      border-radius: var(--radius-md);
+      background-color: var(--gray-200);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      overflow: hidden;
+    }
+
+    .cart-item-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .cart-item-details h3 {
+      margin: 0 0 var(--spacing-sm) 0;
+      font-size: var(--font-size-base);
+    }
+
+    .cart-item-price {
+      color: var(--primary);
+      font-weight: var(--font-weight-semibold);
+      margin-bottom: var(--spacing-md);
+    }
+
+    .cart-item-actions {
+      display: flex;
+      gap: var(--spacing-sm);
+      align-items: center;
+    }
+
+    .qty-control {
+      display: flex;
+      gap: var(--spacing-xs);
+      align-items: center;
+    }
+
+    .qty-control button {
+      padding: 4px 8px;
+      border: 1px solid var(--gray-300);
+      background-color: white;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .qty-control button:hover {
+      border-color: var(--primary);
+    }
+
+    .qty-control input {
+      width: 40px;
+      padding: 4px;
+      border: none;
+      text-align: center;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .remove-btn {
+      padding: 6px 12px;
+      background-color: var(--error);
+      color: white;
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      font-size: var(--font-size-sm);
+      transition: all var(--transition-fast);
+    }
+
+    .remove-btn:hover {
+      background-color: #dc2626;
+    }
+
+    .order-summary {
+      background-color: white;
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-md);
+      height: fit-content;
+      position: sticky;
+      top: 100px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: var(--spacing-md);
+      padding-bottom: var(--spacing-md);
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .summary-row:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+      font-weight: var(--font-weight-bold);
+      font-size: var(--font-size-lg);
+    }
+
+    .summary-label {
+      color: var(--gray-600);
+    }
+
+    .summary-value {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .checkout-btn {
+      width: 100%;
+      padding: var(--spacing-md);
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-md);
+      font-size: var(--font-size-base);
+      font-weight: var(--font-weight-semibold);
+      cursor: pointer;
+      margin-top: var(--spacing-lg);
+      transition: all var(--transition-fast);
+    }
+
+    .checkout-btn:hover {
+      background-color: var(--primary-dark);
+    }
+
+    .checkout-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 768px) {
+      .main-container {
+        grid-template-columns: 1fr;
+      }
+
+      .order-summary {
+        position: relative;
+        top: 0;
+      }
+
+      .cart-item {
+        grid-template-columns: 60px 1fr;
+        gap: var(--spacing-md);
+      }
+
+      .cart-item-image {
+        width: 60px;
+        height: 60px;
+      }
+
+      .remove-btn {
+        display: block;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <a href="/customer/home.html" class="navbar-logo">YourWae</a>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="main-container">
+    <!-- Cart Items -->
+    <div class="cart-items">
+      <div class="cart-header">
+        <h1 style="margin: 0;">Shopping Cart</h1>
+      </div>
+      <div id="cartItemsContainer">
+        <!-- Dynamically populated by JS -->
+      </div>
+    </div>
+
+    <!-- Order Summary -->
+    <div class="order-summary">
+      <h3 style="margin-top: 0;">Order Summary</h3>
+      <div class="summary-row">
+        <span class="summary-label">Subtotal</span>
+        <span class="summary-value" id="subtotal">GHS 0.00</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">Delivery Fee</span>
+        <span class="summary-value">GHS 7.00</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">Total</span>
+        <span id="total">GHS 7.00</span>
+      </div>
+      <button class="checkout-btn" id="checkoutBtn" disabled>
+        Proceed to Checkout
+      </button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from '/js/auth.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    const DELIVERY_FEE = 7
+
+    /**
+     * Initialize page
+     */
+    async function initPage() {
+      await requireAuth('customer')
+      displayCart()
+    }
+
+    /**
+     * Display cart items
+     */
+    function displayCart() {
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]')
+      const container = document.getElementById('cartItemsContainer')
+      const checkoutBtn = document.getElementById('checkoutBtn')
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🛒</div>
+            <p class="empty-state-title">Your cart is empty</p>
+            <p class="empty-state-message">
+              <a href="/customer/home.html" style="color: var(--primary); text-decoration: underline;">Continue shopping</a>
+            </p>
+          </div>
+        `
+        checkoutBtn.disabled = true
+        return
+      }
+
+      checkoutBtn.disabled = false
+
+      container.innerHTML = cart.map((item, index) => `
+        <div class="cart-item">
+          <div class="cart-item-image">📦</div>
+          <div class="cart-item-details">
+            <h3>${item.productName}</h3>
+            <div class="cart-item-price">${formatPrice(item.productPrice)}</div>
+            <div class="qty-control">
+              <button onclick="changeQuantity(${index}, -1)">−</button>
+              <input type="number" min="1" max="99" value="${item.quantity}" readonly>
+              <button onclick="changeQuantity(${index}, 1)">+</button>
+              <span style="margin-left: auto;">= ${formatPrice(item.productPrice * item.quantity)}</span>
+            </div>
+          </div>
+          <button class="remove-btn" onclick="removeFromCart(${index})">Remove</button>
+        </div>
+      `).join('')
+
+      updateSummary()
+    }
+
+    /**
+     * Change item quantity
+     */
+    window.changeQuantity = function(index, change) {
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]')
+      const newQty = cart[index].quantity + change
+
+      if (newQty <= 0) {
+        removeFromCart(index)
+        return
+      }
+
+      if (newQty > 99) {
+        showToast('Cannot exceed 99 items', 'error')
+        return
+      }
+
+      cart[index].quantity = newQty
+      localStorage.setItem('cart', JSON.stringify(cart))
+      displayCart()
+    }
+
+    /**
+     * Remove item from cart
+     */
+    window.removeFromCart = function(index) {
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]')
+      const item = cart[index]
+      cart.splice(index, 1)
+      localStorage.setItem('cart', JSON.stringify(cart))
+      showToast(`${item.productName} removed from cart`, 'info')
+      displayCart()
+    }
+
+    /**
+     * Update order summary
+     */
+    function updateSummary() {
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]')
+      const subtotal = cart.reduce((sum, item) => sum + (item.productPrice * item.quantity), 0)
+      const total = subtotal + DELIVERY_FEE
+
+      document.getElementById('subtotal').textContent = formatPrice(subtotal)
+      document.getElementById('total').textContent = formatPrice(total)
+    }
+
+    /**
+     * Checkout button click handler
+     */
+    document.getElementById('checkoutBtn').addEventListener('click', () => {
+      window.location.href = '/customer/checkout.html'
+    })
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Riders - YourWae Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Admin</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/admin/dashboard.html" class="nav-link"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/admin/stores.html" class="nav-link"><div class="nav-icon">🏪</div><span>Stores</span></a>
+          <a href="/admin/riders.html" class="nav-link active"><div class="nav-icon">🚴</div><span>Riders</span></a>
+          <a href="/admin/users.html" class="nav-link"><div class="nav-icon">👥</div><span>Users</span></a>
+          <a href="/admin/orders.html" class="nav-link"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/admin/towns.html" class="nav-link"><div class="nav-icon">🗺️</div><span>Towns</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-lg);">Manage Riders</h1>
+
+      <!-- Filters -->
+      <div style="display: flex; gap: var(--spacing-md); margin-bottom: var(--spacing-lg); flex-wrap: wrap;">
+        <select id="townFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Towns</option>
+        </select>
+        <select id="statusFilter" style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="suspended">Suspended</option>
+        </select>
+        <input type="text" id="searchRider" placeholder="Search by name..." style="padding: var(--spacing-sm) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md); flex: 1;">
+      </div>
+
+      <!-- Riders Table -->
+      <div style="background-color: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Rider Name</th>
+                <th>Phone</th>
+                <th>Town</th>
+                <th>Total Deliveries</th>
+                <th>Total Earned</th>
+                <th>Status</th>
+                <th style="text-align: center;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ridersTable">
+              <tr><td colspan="7" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Modal -->
+  <div id="actionModal" style="display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.5); z-index: 50; padding: var(--spacing-lg);">
+    <div style="background-color: white; border-radius: var(--radius-lg); max-width: 400px; margin: auto; margin-top: 20vh; padding: var(--spacing-lg);">
+      <h3 id="modalTitle">Action</h3>
+      <p id="modalMessage"></p>
+      <div style="display: flex; gap: var(--spacing-md); margin-top: var(--spacing-lg);">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" id="modalConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+    let allRiders = []
+
+    window.closeModal = function() {
+      document.getElementById('actionModal').style.display = 'none'
+    }
+
+    async function initPage() {
+      currentUser = await requireAuth('admin')
+      await loadRiders()
+      
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await logout()
+        window.location.href = '/index.html'
+      })
+
+      document.getElementById('searchRider').addEventListener('input', filterRiders)
+      document.getElementById('townFilter').addEventListener('change', filterRiders)
+      document.getElementById('statusFilter').addEventListener('change', filterRiders)
+    }
+
+    async function loadRiders() {
+      try {
+        const { data: riders } = await supabase
+          .from('profiles')
+          .select('*, towns(name)')
+          .eq('role', 'rider')
+          .order('created_at', { ascending: false })
+
+        allRiders = (riders || []).map(rider => {
+          // Calculate total deliveries from orders where rider_id = rider.id and status = 'delivered'
+          return {
+            ...rider,
+            total_deliveries: 0,
+            total_earned: 0
+          }
+        })
+
+        // Fetch deliveries for each rider
+        for (let i = 0; i < allRiders.length; i++) {
+          const { data: orders } = await supabase
+            .from('orders')
+            .select('id')
+            .eq('rider_id', allRiders[i].id)
+            .eq('status', 'delivered')
+
+          allRiders[i].total_deliveries = orders?.length || 0
+          allRiders[i].total_earned = (orders?.length || 0) * 4
+        }
+
+        // Populate town filter
+        const towns = new Set(riders?.map(r => r.towns?.name))
+        const townSelect = document.getElementById('townFilter')
+        towns.forEach(town => {
+          if (town) {
+            const option = document.createElement('option')
+            option.value = town
+            option.textContent = town
+            townSelect.appendChild(option)
+          }
+        })
+
+        renderRiders(allRiders)
+      } catch (error) {
+        console.error('Error loading riders:', error)
+        showToast('Error loading riders', 'error')
+      }
+    }
+
+    function filterRiders() {
+      const searchTerm = document.getElementById('searchRider').value.toLowerCase()
+      const townFilter = document.getElementById('townFilter').value
+      const statusFilter = document.getElementById('statusFilter').value
+
+      const filtered = allRiders.filter(rider => {
+        const matchesSearch = rider.full_name.toLowerCase().includes(searchTerm)
+        const matchesTown = !townFilter || rider.towns?.name === townFilter
+        const status = rider.is_active ? 'active' : 'inactive'
+        const matchesStatus = !statusFilter || status === statusFilter
+
+        return matchesSearch && matchesTown && matchesStatus
+      })
+
+      renderRiders(filtered)
+    }
+
+    function renderRiders(riders) {
+      const table = document.getElementById('ridersTable')
+      
+      if (riders.length === 0) {
+        table.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: var(--spacing-xl);">No riders found</td></tr>'
+        return
+      }
+
+      table.innerHTML = riders.map(rider => `
+        <tr>
+          <td><strong>${rider.full_name}</strong></td>
+          <td>${rider.phone || 'N/A'}</td>
+          <td>${rider.towns?.name || 'N/A'}</td>
+          <td>${rider.total_deliveries}</td>
+          <td>${formatPrice(rider.total_earned)}</td>
+          <td>
+            <span class="badge ${rider.is_active ? 'badge-success' : 'badge-warning'}">
+              ${rider.is_active ? 'Active' : 'Inactive'}
+            </span>
+          </td>
+          <td style="text-align: center;">
+            ${rider.is_active ?
+              `<button class="btn btn-sm btn-error" onclick="deactivateRider('${rider.id}', '${rider.full_name}')">Deactivate</button>` :
+              `<button class="btn btn-sm btn-success" onclick="activateRider('${rider.id}', '${rider.full_name}')">Activate</button>`
+            }
+          </td>
+        </tr>
+      `).join('')
+    }
+
+    window.activateRider = function(riderId, riderName) {
+      showActionModal('Activate Rider', `Activate "${riderName}"?`, async () => {
+        try {
+          await supabase
+            .from('profiles')
+            .update({ is_active: true })
+            .eq('id', riderId)
+
+          showToast(`${riderName} activated`, 'success')
+          closeModal()
+          loadRiders()
+        } catch (error) {
+          console.error('Error activating rider:', error)
+          showToast('Error activating rider', 'error')
+        }
+      })
+    }
+
+    window.deactivateRider = function(riderId, riderName) {
+      showActionModal('Deactivate Rider', `Are you sure you want to deactivate "${riderName}"?`, async () => {
+        try {
+          await supabase
+            .from('profiles')
+            .update({ is_active: false })
+            .eq('id', riderId)
+
+          showToast(`${riderName} deactivated`, 'success')
+          closeModal()
+          loadRiders()
+        } catch (error) {
+          console.error('Error deactivating rider:', error)
+          showToast('Error deactivating rider', 'error')
+        }
+      })
+    }
+
+    function showActionModal(title, message, callback) {
+      document.getElementById('modalTitle').textContent = title
+      document.getElementById('modalMessage').textContent = message
+      document.getElementById('modalConfirmBtn').onclick = callback
+      document.getElementById('actionModal').style.display = 'flex'
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

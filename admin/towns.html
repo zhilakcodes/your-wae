@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Towns - YourWae Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Admin</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/admin/dashboard.html" class="nav-link"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/admin/stores.html" class="nav-link"><div class="nav-icon">🏪</div><span>Stores</span></a>
+          <a href="/admin/riders.html" class="nav-link"><div class="nav-icon">🚴</div><span>Riders</span></a>
+          <a href="/admin/users.html" class="nav-link"><div class="nav-icon">👥</div><span>Users</span></a>
+          <a href="/admin/orders.html" class="nav-link"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/admin/towns.html" class="nav-link active"><div class="nav-icon">🗺️</div><span>Towns</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-lg);">Manage Towns</h1>
+
+      <!-- Add New Town Form -->
+      <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md); margin-bottom: var(--spacing-2xl);">
+        <h3 style="margin-top: 0;">Add New Town</h3>
+        <div style="display: grid; grid-template-columns: 1fr auto; gap: var(--spacing-md);">
+          <div>
+            <input type="text" id="townNameInput" placeholder="Town name (e.g., Accra, Kumasi)..." style="width: 100%; padding: var(--spacing-md) var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          </div>
+          <button class="btn btn-primary" onclick="addTown()" style="white-space: nowrap;">Add Town</button>
+        </div>
+      </div>
+
+      <!-- Towns List -->
+      <div style="background-color: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
+        <div style="padding: var(--spacing-lg);">
+          <h3 style="margin-top: 0;">Active Towns</h3>
+          <div id="townsList" style="display: grid; gap: var(--spacing-md);">
+            <div style="text-align: center; padding: var(--spacing-xl);">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Modal -->
+  <div id="actionModal" style="display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.5); z-index: 50; padding: var(--spacing-lg);">
+    <div style="background-color: white; border-radius: var(--radius-lg); max-width: 400px; margin: auto; margin-top: 20vh; padding: var(--spacing-lg);">
+      <h3 id="modalTitle">Action</h3>
+      <p id="modalMessage"></p>
+      <div style="display: flex; gap: var(--spacing-md); margin-top: var(--spacing-lg);">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-error" id="modalConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, showLoader, hideLoader } from '/js/utils.js'
+
+    let currentUser = null
+    let allTowns = []
+
+    window.closeModal = function() {
+      document.getElementById('actionModal').style.display = 'none'
+    }
+
+    window.addTown = async function() {
+      const townName = document.getElementById('townNameInput').value.trim()
+      
+      if (!townName) {
+        showToast('Please enter a town name', 'error')
+        return
+      }
+
+      try {
+        showLoader('Adding town...')
+        const { error } = await supabase
+          .from('towns')
+          .insert([{ name: townName, is_active: true }])
+
+        hideLoader()
+
+        if (error) throw error
+        
+        showToast(`${townName} added successfully`, 'success')
+        document.getElementById('townNameInput').value = ''
+        loadTowns()
+      } catch (error) {
+        hideLoader()
+        console.error('Error adding town:', error)
+        showToast('Error adding town', 'error')
+      }
+    }
+
+    window.deactivateTown = function(townId, townName) {
+      showActionModal('Deactivate Town', `Deactivate "${townName}"? This will prevent new registrations in this town.`, async () => {
+        try {
+          showLoader('Deactivating town...')
+          const { error } = await supabase
+            .from('towns')
+            .update({ is_active: false })
+            .eq('id', townId)
+
+          hideLoader()
+
+          if (error) throw error
+          
+          showToast(`${townName} deactivated`, 'success')
+          closeModal()
+          loadTowns()
+        } catch (error) {
+          hideLoader()
+          console.error('Error deactivating town:', error)
+          showToast('Error deactivating town', 'error')
+        }
+      })
+    }
+
+    window.reactivateTown = function(townId, townName) {
+      try {
+        showLoader('Reactivating town...')
+        supabase
+          .from('towns')
+          .update({ is_active: true })
+          .eq('id', townId)
+          .then(({ error }) => {
+            hideLoader()
+            if (error) throw error
+            
+            showToast(`${townName} reactivated`, 'success')
+            loadTowns()
+          })
+      } catch (error) {
+        hideLoader()
+        console.error('Error reactivating town:', error)
+        showToast('Error reactivating town', 'error')
+      }
+    }
+
+    function showActionModal(title, message, callback) {
+      document.getElementById('modalTitle').textContent = title
+      document.getElementById('modalMessage').textContent = message
+      document.getElementById('modalConfirmBtn').onclick = callback
+      document.getElementById('actionModal').style.display = 'flex'
+    }
+
+    async function initPage() {
+      currentUser = await requireAuth('admin')
+      await loadTowns()
+      
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await logout()
+        window.location.href = '/index.html'
+      })
+    }
+
+    async function loadTowns() {
+      try {
+        const { data: towns } = await supabase
+          .from('towns')
+          .select('*')
+          .order('name', { ascending: true })
+
+        allTowns = towns || []
+        renderTowns()
+      } catch (error) {
+        console.error('Error loading towns:', error)
+        showToast('Error loading towns', 'error')
+      }
+    }
+
+    function renderTowns() {
+      const container = document.getElementById('townsList')
+
+      if (allTowns.length === 0) {
+        container.innerHTML = '<div style="text-align: center; padding: var(--spacing-xl);">No towns added yet</div>'
+        return
+      }
+
+      container.innerHTML = allTowns.map(town => `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-md); border: 1px solid #e5e7eb; border-radius: var(--radius-md);">
+          <div>
+            <h4 style="margin: 0;">${town.name}</h4>
+            <small style="color: #6b7280;">
+              ${town.is_active ? '✅ Active' : '❌ Inactive'}
+            </small>
+          </div>
+          <div style="display: flex; gap: var(--spacing-md);">
+            ${town.is_active ?
+              `<button class="btn btn-sm btn-error" onclick="deactivateTown('${town.id}', '${town.name}')">Deactivate</button>` :
+              `<button class="btn btn-sm btn-success" onclick="reactivateTown('${town.id}', '${town.name}')">Reactivate</button>`
+            }
+          </div>
+        </div>
+      `).join('')
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

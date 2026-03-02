@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Tracking - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <!-- Leaflet for map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <style>
+    .navbar {
+      background-color: white;
+      border-bottom: 1px solid var(--gray-200);
+      padding: var(--spacing-lg) 0;
+    }
+
+    .navbar-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--spacing-md);
+    }
+
+    .navbar-logo {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--primary);
+    }
+
+    .main-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--spacing-lg) var(--spacing-md);
+      display: grid;
+      grid-template-columns: 1fr 350px;
+      gap: var(--spacing-lg);
+    }
+
+    .tracking-map {
+      background-color: white;
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-md);
+      min-height: 400px;
+    }
+
+    #map {
+      width: 100%;
+      height: 400px;
+      border-radius: var(--radius-md);
+    }
+
+    .status-section {
+      background-color: white;
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-md);
+    }
+
+    .status-header {
+      margin-bottom: var(--spacing-lg);
+      padding-bottom: var(--spacing-lg);
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .status-stepper {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-lg);
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .status-step {
+      display: flex;
+      gap: var(--spacing-md);
+      align-items: flex-start;
+    }
+
+    .status-number {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background-color: var(--gray-200);
+      color: var(--gray-600);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: var(--font-weight-bold);
+      flex-shrink: 0;
+    }
+
+    .status-step.completed .status-number {
+      background-color: var(--success);
+      color: white;
+    }
+
+    .status-step.active .status-number {
+      background-color: var(--primary);
+      color: white;
+      animation: pulse 2s infinite;
+    }
+
+    .status-content h4 {
+      margin: 0 0 var(--spacing-xs) 0;
+    }
+
+    .status-content p {
+      margin: 0;
+      color: var(--gray-500);
+      font-size: var(--font-size-sm);
+    }
+
+    .rider-info {
+      background-color: var(--light-bg);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      margin-top: var(--spacing-lg);
+    }
+
+    .rider-header {
+      display: flex;
+      gap: var(--spacing-md);
+      align-items: center;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .rider-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background-color: var(--primary);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .rider-details h4 {
+      margin: 0 0 var(--spacing-xs) 0;
+    }
+
+    .rider-details p {
+      margin: 0;
+      color: var(--gray-500);
+      font-size: var(--font-size-sm);
+    }
+
+    .rider-actions {
+      display: flex;
+      gap: var(--spacing-md);
+      margin-top: var(--spacing-md);
+      padding-top: var(--spacing-md);
+      border-top: 1px solid var(--gray-200);
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: var(--spacing-md);
+      border: 1px solid var(--primary);
+      background-color: white;
+      color: var(--primary);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      font-weight: var(--font-weight-semibold);
+      transition: all var(--transition-fast);
+    }
+
+    .action-btn:hover {
+      background-color: var(--primary);
+      color: white;
+    }
+
+    .eta-badge {
+      display: inline-block;
+      background-color: var(--accent);
+      color: white;
+      padding: 8px 16px;
+      border-radius: var(--radius-full);
+      font-weight: var(--font-weight-semibold);
+      margin-top: var(--spacing-md);
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+
+    @media (max-width: 768px) {
+      .main-container {
+        grid-template-columns: 1fr;
+      }
+
+      #map {
+        height: 250px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <a href="/customer/home.html" style="font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); color: var(--primary); text-decoration: none;">YourWae</a>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="main-container">
+    <!-- Map Section -->
+    <div class="tracking-map">
+      <h2 style="margin-top: 0;">Your Order Location</h2>
+      <div id="map"></div>
+      <div class="eta-badge" id="etaBadge" style="display: none;">⏱️ ETA: <span id="etaTime">--</span></div>
+    </div>
+
+    <!-- Status Section -->
+    <div class="status-section">
+      <div class="status-header">
+        <h3 style="margin: 0 0 var(--spacing-sm) 0;">Order Details</h3>
+        <p style="margin: 0; color: var(--gray-500); font-size: var(--font-size-sm);" id="orderId">Order #--</p>
+      </div>
+
+      <!-- Status Stepper -->
+      <div class="status-stepper" id="statusStepper">
+        <!-- Dynamically populated by JS -->
+      </div>
+
+      <!-- Rider Info (shown when rider is assigned) -->
+      <div class="rider-info" id="riderInfo" style="display: none;">
+        <h4 style="margin-top: 0;">Your Rider</h4>
+        <div class="rider-header">
+          <div class="rider-avatar" id="riderAvatar">🚴</div>
+          <div class="rider-details">
+            <h4 id="riderName">Rider Name</h4>
+            <p id="riderPhone">📞 +233 XXX XXX XXX</p>
+          </div>
+        </div>
+        <div class="rider-actions">
+          <button class="action-btn" onclick="callRider()">📞 Call</button>
+          <button class="action-btn" onclick="messageRider()">💬 Message</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getCurrentUserProfile } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice, capitalize } from '/js/utils.js'
+
+    let currentUser = null
+    let orderId = null
+    let orderData = null
+    let map = null
+    let markers = {}
+    let locationChannelUnsubscribe = null
+    let orderChannelUnsubscribe = null
+
+    const STATUS_STEPS = [
+      { id: 'placed', label: 'Order Placed', icon: '📦' },
+      { id: 'confirmed', label: 'Confirmed', icon: '✓' },
+      { id: 'rider_assigned', label: 'Rider Assigned', icon: '🚴' },
+      { id: 'picked_up', label: 'Picked Up', icon: '🛍️' },
+      { id: 'en_route', label: 'En Route', icon: '🚗' },
+      { id: 'delivered', label: 'Delivered', icon: '✓' }
+    ]
+
+    /**
+     * Initialize page
+     */
+    async function initPage() {
+      currentUser = await requireAuth('customer')
+      if (!currentUser) return
+
+      // Get order ID from URL
+      const params = new URLSearchParams(window.location.search)
+      orderId = params.get('id')
+
+      if (!orderId) {
+        window.location.href = '/customer/home.html'
+        return
+      }
+
+      // Initialize map
+      initMap()
+
+      // Load order
+      await loadOrder()
+
+      // Set up real-time subscriptions
+      setupRealtimeSubscriptions()
+    }
+
+    /**
+     * Initialize the map
+     */
+    function initMap() {
+      map = L.map('map').setView([5.6037, -0.1870], 13) // Accra coordinates
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+      }).addTo(map)
+    }
+
+    /**
+     * Load order from Supabase
+     */
+    async function loadOrder() {
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select(' *, stores(name, logo_url), profiles!orders_customer_id_fkey(full_name, phone), rider:profiles!orders_rider_id_fkey(full_name, phone)')
+          .eq('id', orderId)
+          .eq('customer_id', currentUser.id)
+          .single()
+
+        if (error) throw error
+        if (!data) {
+          showToast('Order not found', 'error')
+          window.location.href = '/customer/home.html'
+          return
+        }
+
+        orderData = data
+        document.getElementById('orderId').textContent = `Order #${orderId.substring(0, 8).toUpperCase()}`
+
+        // Update status stepper
+        displayStatusStepper()
+
+        // Show rider info if assigned
+        if (orderData.rider_id && orderData.rider) {
+          displayRiderInfo()
+        }
+      } catch (error) {
+        console.error('Error loading order:', error)
+        showToast('Could not load order details', 'error')
+      }
+    }
+
+    /**
+     * Display status stepper
+     */
+    function displayStatusStepper() {
+      const stepper = document.getElementById('statusStepper')
+      const currentStatusIndex = STATUS_STEPS.findIndex(s => s.id === orderData.status)
+
+      stepper.innerHTML = STATUS_STEPS.map((step, index) => {
+        let className = 'status-step'
+        if (index < currentStatusIndex) className += ' completed'
+        if (index === currentStatusIndex) className += ' active'
+
+        return `
+          <div class="${className}">
+            <div class="status-number">${step.icon}</div>
+            <div class="status-content">
+              <h4>${step.label}</h4>
+              ${index < currentStatusIndex ? '<p>Completed</p>' : ''}
+              ${index === currentStatusIndex ? '<p>In progress...</p>' : ''}
+            </div>
+          </div>
+        `
+      }).join('')
+    }
+
+    /**
+     * Display rider information
+     */
+    function displayRiderInfo() {
+      const riderInfo = document.getElementById('riderInfo')
+      if (!orderData.rider) return
+
+      riderInfo.style.display = 'block'
+      document.getElementById('riderName').textContent = orderData.rider.full_name || 'Rider'
+      document.getElementById('riderPhone').textContent = `📞 ${orderData.rider.phone || '+233 XXX XXX XXX'}`
+      document.getElementById('riderAvatar').textContent = (orderData.rider.full_name || 'R')[0].toUpperCase()
+    }
+
+    /**
+     * Set up real-time subscriptions
+     */
+    function setupRealtimeSubscriptions() {
+      // Subscribe to rider location changes
+      if (orderData.rider_id) {
+        supabase
+          .channel(`rider-location-${orderId}`)
+          .on('postgres_changes', {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'rider_locations',
+            filter: `order_id=eq.${orderId}`
+          }, (payload) => {
+            const { latitude, longitude } = payload.new
+            updateRiderMarker(latitude, longitude)
+          })
+          .subscribe()
+      }
+
+      // Subscribe to order status changes
+      supabase
+        .channel(`order-status-${orderId}`)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'orders',
+          filter: `id=eq.${orderId}`
+        }, (payload) => {
+          orderData.status = payload.new.status
+          displayStatusStepper()
+          showToast(`Order ${orderData.status.replace(/_/g, ' ')}`, 'info')
+        })
+        .subscribe()
+    }
+
+    /**
+     * Update rider marker on map
+     */
+    function updateRiderMarker(latitude, longitude) {
+      if (markers.rider) {
+        markers.rider.setLatLng([latitude, longitude])
+      } else {
+        markers.rider = L.circleMarker([latitude, longitude], {
+          radius: 12,
+          fillColor: '#F97316',
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.8
+        }).addTo(map).bindPopup('Your Rider 🚴')
+      }
+
+      map.setView([latitude, longitude], 15)
+    }
+
+    /**
+     * Call rider
+     */
+    window.callRider = function() {
+      const phone = orderData.rider?.phone
+      if (phone) {
+        window.location.href = `tel:${phone}`
+      } else {
+        showToast('Rider phone number not available', 'error')
+      }
+    }
+
+    /**
+     * Message rider
+     */
+    window.messageRider = function() {
+      const phone = orderData.rider?.phone
+      if (phone) {
+        window.location.href = `https://wa.me/${phone.replace(/\D/g, '')}`
+      } else {
+        showToast('Rider phone number not available', 'error')
+      }
+    }
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', initPage)
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      if (locationChannelUnsubscribe) locationChannelUnsubscribe()
+      if (orderChannelUnsubscribe) orderChannelUnsubscribe()
+    })
+  </script>
+</body>
+</html>

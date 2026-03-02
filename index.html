@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YourWae - Hyperlocal E-Commerce & Delivery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    /* Landing Page Specific Styles */
+    .navbar {
+      background-color: white;
+      border-bottom: 1px solid var(--gray-200);
+      padding: var(--spacing-lg) 0;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .navbar-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--spacing-md);
+    }
+
+    .navbar-logo {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--primary);
+    }
+
+    .navbar-links {
+      display: flex;
+      gap: var(--spacing-xl);
+      align-items: center;
+    }
+
+    .navbar-links a {
+      color: var(--dark-text);
+      text-decoration: none;
+      font-weight: var(--font-weight-medium);
+      transition: color var(--transition-fast);
+    }
+
+    .navbar-links a:hover {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+      padding: var(--spacing-3xl) var(--spacing-lg);
+      text-align: center;
+    }
+
+    .hero-content {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .hero-title {
+      font-size: 48px;
+      font-weight: var(--font-weight-bold);
+      margin-bottom: var(--spacing-lg);
+      color: white;
+    }
+
+    .hero-subtitle {
+      font-size: var(--font-size-xl);
+      margin-bottom: var(--spacing-2xl);
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .hero-cta {
+      display: flex;
+      gap: var(--spacing-lg);
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .hero-cta .btn {
+      font-size: var(--font-size-lg);
+      padding: var(--spacing-md) var(--spacing-xl);
+    }
+
+    .hero-cta .btn-primary {
+      background-color: white;
+      color: var(--primary);
+    }
+
+    .hero-cta .btn-primary:hover {
+      background-color: var(--gray-100);
+    }
+
+    .hero-cta .btn-secondary {
+      background-color: transparent;
+      color: white;
+      border: 2px solid white;
+    }
+
+    .hero-cta .btn-secondary:hover {
+      background-color: white;
+      color: var(--primary);
+    }
+
+    .section {
+      padding: var(--spacing-3xl) var(--spacing-lg);
+    }
+
+    .section-container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .section-title {
+      text-align: center;
+      margin-bottom: var(--spacing-2xl);
+    }
+
+    .section-title h2 {
+      color: var(--dark-text);
+    }
+
+    .section-title p {
+      color: var(--gray-500);
+      font-size: var(--font-size-lg);
+    }
+
+    .how-it-works {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: var(--spacing-xl);
+    }
+
+    .how-step {
+      text-align: center;
+    }
+
+    .how-step-icon {
+      font-size: 64px;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .how-step-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 50px;
+      height: 50px;
+      background-color: var(--primary);
+      color: white;
+      border-radius: 50%;
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .how-step-title {
+      font-size: var(--font-size-xl);
+      font-weight: var(--font-weight-bold);
+      margin-bottom: var(--spacing-md);
+    }
+
+    .how-step-description {
+      color: var(--gray-600);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .towns-section {
+      background-color: white;
+    }
+
+    .towns-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--spacing-lg);
+    }
+
+    .town-card {
+      background-color: var(--light-bg);
+      padding: var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      text-align: center;
+      border: 2px solid transparent;
+      transition: all var(--transition-fast);
+      cursor: pointer;
+    }
+
+    .town-card:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .town-name {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-semibold);
+      color: var(--dark-text);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .town-status {
+      display: inline-block;
+      padding: 4px 12px;
+      background-color: var(--success);
+      color: white;
+      border-radius: var(--radius-full);
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .footer {
+      background-color: var(--gray-900);
+      color: white;
+      padding: var(--spacing-2xl) var(--spacing-lg);
+    }
+
+    .footer-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: var(--spacing-xl);
+      margin-bottom: var(--spacing-2xl);
+    }
+
+    .footer-section h4 {
+      color: white;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .footer-section a {
+      display: block;
+      color: var(--gray-400);
+      margin-bottom: var(--spacing-sm);
+      transition: color var(--transition-fast);
+    }
+
+    .footer-section a:hover {
+      color: white;
+      text-decoration: none;
+    }
+
+    .footer-divider {
+      border-top: 1px solid var(--gray-700);
+      padding-top: var(--spacing-lg);
+    }
+
+    .footer-bottom {
+      text-align: center;
+      color: var(--gray-400);
+    }
+
+    .loading-skeleton {
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background-size: 200% 100%;
+      animation: loading 1.5s infinite;
+      height: 100px;
+      border-radius: var(--radius-lg);
+    }
+
+    @keyframes loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    @media (max-width: 768px) {
+      .hero-title {
+        font-size: 32px;
+      }
+
+      .hero-subtitle {
+        font-size: var(--font-size-lg);
+      }
+
+      .navbar-links {
+        flex-direction: column;
+        gap: var(--spacing-md);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <div class="navbar-logo">YourWae</div>
+      <div class="navbar-links">
+        <a href="#how-it-works">How It Works</a>
+        <a href="#towns">Service Areas</a>
+        <a href="/auth/login.html" class="btn btn-primary btn-small">Login</a>
+        <a href="/auth/register.html" class="btn btn-accent btn-small">Sign Up</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="hero-title">Shop. Order. Get Delivered.</h1>
+      <p class="hero-subtitle">
+        Discover your favorite stores and get everything delivered to your door in minutes.
+      </p>
+      <div class="hero-cta">
+        <a href="/auth/register.html?role=customer" class="btn btn-primary">Shop Now</a>
+        <a href="/auth/register.html?role=store_owner" class="btn btn-secondary">Register Your Store</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works Section -->
+  <section id="how-it-works" class="section">
+    <div class="section-container">
+      <div class="section-title">
+        <h2>How YourWae Works</h2>
+        <p>Three simple steps to get what you need</p>
+      </div>
+      <div class="how-it-works">
+        <div class="how-step">
+          <div class="how-step-number">1</div>
+          <div class="how-step-icon">🏪</div>
+          <h3 class="how-step-title">Browse Stores</h3>
+          <p class="how-step-description">
+            Explore a variety of stores in your town—food, groceries, pharmacy, fashion, electronics, and more.
+          </p>
+        </div>
+        <div class="how-step">
+          <div class="how-step-number">2</div>
+          <div class="how-step-icon">🛒</div>
+          <h3 class="how-step-title">Place Order</h3>
+          <p class="how-step-description">
+            Add items to your cart and checkout with a fixed delivery fee of GHS 7. We support cash on delivery.
+          </p>
+        </div>
+        <div class="how-step">
+          <div class="how-step-number">3</div>
+          <div class="how-step-icon">🚴</div>
+          <h3 class="how-step-title">Get Delivered</h3>
+          <p class="how-step-description">
+            Track your order live on the map. See your rider in real-time and receive updates every step of the way.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Service Areas Section -->
+  <section id="towns" class="section towns-section">
+    <div class="section-container">
+      <div class="section-title">
+        <h2>Available in Your Town</h2>
+        <p>YourWae is now live in these areas</p>
+      </div>
+      <div class="towns-grid" id="townsGrid">
+        <!-- Dynamically populated by JS -->
+        <div class="loading-skeleton"></div>
+        <div class="loading-skeleton"></div>
+        <div class="loading-skeleton"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-section">
+        <h4>YourWae</h4>
+        <p style="color: var(--gray-400); margin-bottom: var(--spacing-lg);">
+          Hyperlocal e-commerce and delivery platform bringing your favorite stores to your doorstep.
+        </p>
+      </div>
+      <div class="footer-section">
+        <h4>For Customers</h4>
+        <a href="/auth/register.html?role=customer">Sign Up to Shop</a>
+        <a href="/auth/login.html">Login</a>
+        <a href="#how-it-works">How It Works</a>
+      </div>
+      <div class="footer-section">
+        <h4>For Stores</h4>
+        <a href="/auth/register.html?role=store_owner">Register Store</a>
+        <a href="/auth/login.html">Store Login</a>
+      </div>
+      <div class="footer-section">
+        <h4>Contact</h4>
+        <p style="color: var(--gray-400); margin-bottom: var(--spacing-md);">
+          📞 <a href="tel:+233599882214" style="color: var(--gray-400);">+233 599 882 214</a><br>
+          📧 <a href="mailto:zhilakcodes@gmail.com" style="color: var(--gray-400);">zhilakcodes@gmail.com</a>
+        </p>
+      </div>
+    </div>
+    <div class="footer-divider">
+      <div class="footer-bottom">
+        <p>&copy; 2026 YourWae. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    // Import modules
+    import supabase from '/js/supabase.js'
+
+    /**
+     * Load and display available towns
+     */
+    async function loadTowns() {
+      const townsGrid = document.getElementById('townsGrid')
+      
+      try {
+        const { data, error } = await supabase
+          .from('towns')
+          .select('*')
+          .eq('is_active', true)
+          .order('name', { ascending: true })
+
+        if (error) throw error
+
+        if (data && data.length > 0) {
+          townsGrid.innerHTML = data.map(town => `
+            <div class="town-card">
+              <div class="town-name">${town.name}</div>
+              ${town.region ? `<div style="font-size: var(--font-size-sm); color: var(--gray-500); margin-bottom: var(--spacing-sm);">${town.region}</div>` : ''}
+              <div class="town-status">🟢 Active</div>
+            </div>
+          `).join('')
+        } else {
+          townsGrid.innerHTML = `
+            <div style="grid-column: 1/-1;">
+              <div class="empty-state">
+                <div class="empty-state-icon">🏙️</div>
+                <p class="empty-state-title">Coming Soon</p>
+                <p class="empty-state-message">YourWae will be available in your area soon!</p>
+              </div>
+            </div>
+          `
+        }
+      } catch (error) {
+        console.error('Error loading towns:', error)
+        townsGrid.innerHTML = `
+          <div style="grid-column: 1/-1;">
+            <div class="alert alert-error">
+              <strong>Error:</strong> Could not load available towns. Please try again later.
+            </div>
+          </div>
+        `
+      }
+    }
+
+    // Load towns on page load
+    document.addEventListener('DOMContentLoaded', loadTowns)
+  </script>
+</body>
+</html>

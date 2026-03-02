@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rider Dashboard - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Rider</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <a href="/rider/dashboard.html" class="nav-link active"><div class="nav-icon">🚴</div><span>Available Jobs</span></a>
+          <a href="/rider/earnings.html" class="nav-link"><div class="nav-icon">💰</div><span>Earnings</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <div class="dashboard-header">
+        <h1 class="dashboard-title">Available Deliveries</h1>
+        <div style="color: var(--gray-600);">Earn GHS 4 per delivery</div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Available Jobs</div>
+          <div class="stat-value" id="availableJobs">0</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-label">Total Deliveries</div>
+          <div class="stat-value" id="totalDeliveries">0</div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-label">Total Earned</div>
+          <div class="stat-value" id="totalEarned">GHS 0</div>
+        </div>
+      </div>
+
+      <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md);">
+        <div id="jobsList">
+          <!-- Jobs populated by JS -->
+          <div style="text-align: center; padding: var(--spacing-2xl);">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getCurrentUserProfile, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+
+    async function initPage() {
+      currentUser = await requireAuth('rider')
+      await loadAvailableJobs()
+      await loadStats()
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const result = await logout()
+        if (result.success) window.location.href = '/index.html'
+      })
+    }
+
+    async function loadAvailableJobs() {
+      const jobsList = document.getElementById('jobsList')
+      try {
+        const profile = await getCurrentUserProfile()
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*, stores(name), profiles!orders_customer_id_fkey(full_name)')
+          .eq('status', 'confirmed')
+          .eq('stores.town_id', profile.town_id)
+          .is('rider_id', null)
+
+        if (error) throw error
+
+        document.getElementById('availableJobs').textContent = data?.length || 0
+
+        if (data && data.length > 0) {
+          jobsList.innerHTML = data.map(order => `
+            <div style="border-bottom: 1px solid var(--gray-200); padding: var(--spacing-lg); display: grid; grid-template-columns: 1fr auto; gap: var(--spacing-lg); align-items: center;">
+              <div>
+                <h3 style="margin: 0 0 var(--spacing-xs) 0;">${order.stores?.name || 'Store'}</h3>
+                <p style="margin: 0 0 var(--spacing-md) 0; color: var(--gray-600); font-size: var(--font-size-sm);">📍 ${order.delivery_address.substring(0, 50)}...</p>
+                <p style="margin: 0; font-size: var(--font-size-sm); color: var(--primary); font-weight: var(--font-weight-semibold);">💰 GHS 4 payout</p>
+              </div>
+              <button onclick="acceptJob('${order.id}')" class="btn btn-accent">Accept Job</button>
+            </div>
+          `).join('')
+        } else {
+          jobsList.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon">🚴</div>
+              <p class="empty-state-title">No jobs available</p>
+              <p class="empty-state-message">Check back soon for new deliveries!</p>
+            </div>
+          `
+        }
+      } catch (error) {
+        console.error('Error loading jobs:', error)
+        jobsList.innerHTML = '<div class="alert alert-error"><strong>Error:</strong> Could not load jobs</div>'
+      }
+    }
+
+    async function loadStats() {
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*')
+          .eq('rider_id', currentUser.id)
+
+        if (!error && data) {
+          const completed = data.filter(o => o.status === 'delivered').length
+          const earnings = completed * 4
+          document.getElementById('totalDeliveries').textContent = completed
+          document.getElementById('totalEarned').textContent = formatPrice(earnings)
+        }
+      } catch (error) {
+        console.error('Error loading stats:', error)
+      }
+    }
+
+    window.acceptJob = async function(orderId) {
+      try {
+        const { error } = await supabase
+          .from('orders')
+          .update({
+            rider_id: currentUser.id,
+            status: 'rider_assigned'
+          })
+          .eq('id', orderId)
+
+        if (error) throw error
+
+        showToast('Job accepted! Starting delivery...', 'success')
+        setTimeout(() => {
+          window.location.href = `/rider/active-delivery.html?id=${orderId}`
+        }, 1000)
+      } catch (error) {
+        showToast('Failed to accept job', 'error')
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - YourWae</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae Admin</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <a href="/admin/dashboard.html" class="nav-link active"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/admin/stores.html" class="nav-link"><div class="nav-icon">🏪</div><span>Stores</span></a>
+          <a href="/admin/riders.html" class="nav-link"><div class="nav-icon">🚴</div><span>Riders</span></a>
+          <a href="/admin/users.html" class="nav-link"><div class="nav-icon">👥</div><span>Users</span></a>
+          <a href="/admin/orders.html" class="nav-link"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/admin/towns.html" class="nav-link"><div class="nav-icon">🗺️</div><span>Towns</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <h1 style="margin-bottom: var(--spacing-2xl);">Admin Dashboard</h1>
+
+      <!-- KPI Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Stores</div>
+          <div class="stat-value" id="totalStores">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Orders</div>
+          <div class="stat-value" id="totalOrders">0</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-label">Platform Revenue (Subscription)</div>
+          <div class="stat-value" id="subscriptionRevenue">GHS 0</div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-label">Active Riders</div>
+          <div class="stat-value" id="activeRiders">0</div>
+        </div>
+        <div class="stat-card warning">
+          <div class="stat-label">Today's Deliveries</div>
+          <div class="stat-value" id="todayDeliveries">0</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-lg); margin-top: var(--spacing-2xl);">
+        <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md);">
+          <h3 style="margin-top: 0;">Orders (Last 7 Days)</h3>
+          <canvas id="ordersChart"></canvas>
+        </div>
+        <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md);">
+          <h3 style="margin-top: 0;">Revenue Breakdown</h3>
+          <canvas id="revenueChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Recent Orders Table -->
+      <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md); margin-top: var(--spacing-2xl);">
+        <h3 style="margin-top: 0;">Recent Orders</h3>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Store</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recentOrdersTable">
+              <tr><td colspan="5" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+
+    async function initPage() {
+      currentUser = await requireAuth('admin')
+      await loadDashboard()
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const result = await logout()
+        if (result.success) window.location.href = '/index.html'
+      })
+    }
+
+    async function loadDashboard() {
+      try {
+        // Total stores
+        const { count: storeCount } = await supabase
+          .from('stores')
+          .select('*', { count: 'exact', head: true })
+
+        // Total orders
+        const { data: allOrders } = await supabase
+          .from('orders')
+          .select('*')
+
+        // Active riders
+        const { data: riders } = await supabase
+          .from('orders')
+          .select('rider_id')
+          .not('rider_id', 'is', null)
+
+        const uniqueRiders = new Set(riders?.map(r => r.rider_id) || []).size
+
+        // Today's deliveries
+        const today = new Date().toISOString().split('T')[0]
+        const { data: todayOrders } = await supabase
+          .from('orders')
+          .select('*')
+          .gte('created_at', today)
+          .eq('status', 'delivered')
+
+        // Subscribe revenue (estimate)
+        const { data: stores } = await supabase
+          .from('stores')
+          .select('subscription_tier')
+
+        const subRevenue = (stores || []).reduce((sum, store) => {
+          return sum + (store.subscription_tier === 'premium' ? 80 : 50)
+        }, 0) / 4 // Monthly estimate / 4 (quarterly estimate)
+
+        document.getElementById('totalStores').textContent = storeCount || 0
+        document.getElementById('totalOrders').textContent = allOrders?.length || 0
+        document.getElementById('subscriptionRevenue').textContent = formatPrice(subRevenue)
+        document.getElementById('activeRiders').textContent = uniqueRiders
+        document.getElementById('todayDeliveries').textContent = todayOrders?.length || 0
+
+        // Load charts
+        loadCharts(allOrders || [])
+
+        // Load recent orders
+        const { data: recentOrders } = await supabase
+          .from('orders')
+          .select('*, stores(name), profiles!orders_customer_id_fkey(full_name)')
+          .order('created_at', { ascending: false })
+          .limit(5)
+
+        const table = document.getElementById('recentOrdersTable')
+        if (recentOrders && recentOrders.length > 0) {
+          table.innerHTML = recentOrders.map(order => `
+            <tr>
+              <td><strong>#${order.id.substring(0, 8).toUpperCase()}</strong></td>
+              <td>${order.stores?.name || 'Store'}</td>
+              <td>${order.profiles?.full_name || 'Customer'}</td>
+              <td>${formatPrice(order.total_amount)}</td>
+              <td><span class="badge badge-primary">${order.status}</span></td>
+            </tr>
+          `).join('')
+        }
+      } catch (error) {
+        console.error('Error loading dashboard:', error)
+      }
+    }
+
+    function loadCharts(orders) {
+      // Orders chart (last 7 days)
+      const last7Days = []
+      for (let i = 6; i >= 0; i--) {
+        const date = new Date()
+        date.setDate(date.getDate() - i)
+        last7Days.push(date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))
+      }
+
+      const ordersPerDay = last7Days.map(day => {
+        return orders.filter(o => new Date(o.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) === day).length
+      })
+
+      const ordersCtx = document.getElementById('ordersChart').getContext('2d')
+      new Chart(ordersCtx, {
+        type: 'line',
+        data: {
+          labels: last7Days,
+          datasets: [{
+            label: 'Orders',
+            data: ordersPerDay,
+            borderColor: '#1A56DB',
+            backgroundColor: 'rgba(26, 86, 219, 0.1)',
+            tension: 0.4,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      })
+
+      // Revenue chart
+      const revenueCtx = document.getElementById('revenueChart').getContext('2d')
+      const totalRevenue = orders.reduce((sum, order) => sum + order.total_amount, 0)
+      const deliveryCommission = orders.filter(o => o.status === 'delivered').length * 3
+      const subscriptionRevenue = totalRevenue * 0.1
+
+      new Chart(revenueCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Delivery Commission', 'Subscription Income'],
+          datasets: [{
+            data: [deliveryCommission, subscriptionRevenue],
+            backgroundColor: ['#F97316', '#10b981']
+          }]
+        },
+        options: { responsive: true }
+      })
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders - YourWae Store</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <div class="dashboard-container">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">YourWae</div>
+        <button class="sidebar-close" id="sidebarClose">✕</button>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <a href="/store-owner/dashboard.html" class="nav-link"><div class="nav-icon">📊</div><span>Dashboard</span></a>
+          <a href="/store-owner/products.html" class="nav-link"><div class="nav-icon">📦</div><span>Products</span></a>
+          <a href="/store-owner/orders.html" class="nav-link active"><div class="nav-icon">📋</div><span>Orders</span></a>
+          <a href="/store-owner/subscription.html" class="nav-link"><div class="nav-icon">⭐</div><span>Subscription</span></a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="sidebar-logout" id="logoutBtn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="dashboard-content">
+      <div class="dashboard-header">
+        <h1 class="dashboard-title">Incoming Orders</h1>
+      </div>
+
+      <div style="background-color: white; border-radius: var(--radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-md);">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTable">
+            <tr><td colspan="6" style="text-align: center; padding: var(--spacing-xl);">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, getCurrentUserProfile, logout } from '/js/auth.js'
+    import supabase from '/js/supabase.js'
+    import { showToast, formatPrice } from '/js/utils.js'
+
+    let currentUser = null
+    let storeId = null
+
+    async function initPage() {
+      currentUser = await requireAuth('store_owner')
+      const profile = await getCurrentUserProfile()
+      const { data: store } = await supabase
+        .from('stores')
+        .select('id')
+        .eq('owner_id', profile.id)
+        .single()
+
+      storeId = store.id
+      await loadOrders()
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const result = await logout()
+        if (result.success) window.location.href = '/index.html'
+      })
+    }
+
+    async function loadOrders() {
+      const table = document.getElementById('ordersTable')
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*, order_items(quantity), profiles!orders_customer_id_fkey(full_name)')
+          .eq('store_id', storeId)
+          .order('created_at', { ascending: false })
+
+        if (error) throw error
+
+        if (data && data.length > 0) {
+          table.innerHTML = data.map(order => `
+            <tr>
+              <td><strong>#${order.id.substring(0, 8).toUpperCase()}</strong></td>
+              <td>${order.profiles?.full_name || 'Customer'}</td>
+              <td>${order.order_items?.length || 0} items</td>
+              <td>${formatPrice(order.total_amount)}</td>
+              <td><span class="badge badge-primary">${order.status}</span></td>
+              <td>
+                <div class="action-buttons">
+                  ${order.status === 'placed' ? `<button class="action-btn action-btn-success" onclick="confirmOrder('${order.id}')">Confirm</button>` : ''}
+                  <button class="action-btn action-btn-primary" onclick="viewOrder('${order.id}')">View</button>
+                </div>
+              </td>
+            </tr>
+          `).join('')
+        } else {
+          table.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--gray-500);">No orders yet</td></tr>'
+        }
+      } catch (error) {
+        console.error('Error loading orders:', error)
+        table.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--error);">Error loading orders</td></tr>'
+      }
+    }
+
+    window.confirmOrder = async function(orderId) {
+      try {
+        const { error } = await supabase
+          .from('orders')
+          .update({ status: 'confirmed' })
+          .eq('id', orderId)
+
+        if (error) throw error
+        showToast('Order confirmed', 'success')
+        await loadOrders()
+      } catch (error) {
+        showToast('Error confirming order', 'error')
+      }
+    }
+
+    window.viewOrder = function(orderId) {
+      alert('Order details for ' + orderId)
+    }
+
+    document.addEventListener('DOMContentLoaded', initPage)
+  </script>
+</body>
+</html>
